@@ -218,6 +218,7 @@ local labsonnet = import 'labsonnet/main.libsonnet'
 * [`fn withPodLabels(labels)`](#fn-withpodlabels)
 * [`fn withPodManagementPolicy(policy)`](#fn-withpodmanagementpolicy)
 * [`fn withPodSecurityContext(ctx)`](#fn-withpodsecuritycontext)
+* [`fn withPodSpecOverrides(spec)`](#fn-withpodspecoverrides)
 * [`fn withPort(portEntry)`](#fn-withport)
 * [`fn withReadinessProbe(probe)`](#fn-withreadinessprobe)
 * [`fn withReplicas(replicas)`](#fn-withreplicas)
@@ -892,6 +893,39 @@ Override pod security defaults. Top-level null values remove fields. Each call r
     lab.new('dashboard', 'ghcr.io/example/dashboard:1.0')
     + lab.withPort({ port: 8080 })
     + lab.withPodSecurityContext({ fsGroup: null, fsGroupChangePolicy: null }),
+}
+```
+
+### fn withPodSpecOverrides
+
+```jsonnet
+withPodSpecOverrides(spec)
+```
+
+PARAMETERS:
+
+* **spec** (`object`)
+
+Override fields in `workload.spec.template.spec` after labsonnet generates the pod spec.
+These overrides take precedence over dedicated helpers regardless of helper call order.
+Accepts an object; repeated calls merge by field, with later values winning.
+Nested objects and arrays replace existing values unless explicitly composed with `+:`.
+Explicit values, including `false` and `null`, are preserved; null does not remove a field.
+
+This is an advanced escape hatch. Prefer dedicated helpers for settings they support.
+Replacing fields such as `containers` or `volumes` can invalidate relationships labsonnet
+normally maintains. Existing configuration assertions still run, but the overrides do
+not receive additional relationship validation.
+
+```jsonnet
+{
+  dashboard:
+    lab.new('dashboard', 'ghcr.io/example/dashboard:1.0')
+    + lab.withPort({ port: 8080 })
+    + lab.withPodSpecOverrides({
+      enableServiceLinks: false,
+      automountServiceAccountToken: false,
+    }),
 }
 ```
 

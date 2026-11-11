@@ -312,6 +312,7 @@ local dedupRoutes(routes) = dedupBy(routes, function(r) r.portName);
     _startupProbe:: null,
     _securityContext:: {},
     _podSecurityContext:: {},
+    _podSpecOverrides:: {},
     _podLabels:: {},
     _podAnnotations:: {},
     _serviceMonitors:: {},
@@ -551,7 +552,8 @@ local dedupRoutes(routes) = dedupBy(routes, function(r) r.portName);
            else {})
       else {},
 
-    workload: workloadLib.new(me._name, me._image, cfg { storage: storage }),
+    workload: workloadLib.new(me._name, me._image, cfg { storage: storage })
+              + { spec+: { template+: { spec+: me._podSpecOverrides } } },
     service: if std.length(servicePorts) > 0 then serviceLib.new(me._name, cfg) else {},
     headlessService: if me._headlessService then serviceLib.newHeadless(effectiveHeadlessServiceName, cfg) else {},
 
@@ -974,6 +976,37 @@ local dedupRoutes(routes) = dedupBy(routes, function(r) r.portName);
     args=[d.arg('ctx', d.T.object)],
   ),
   withPodSecurityContext(ctx):: { _podSecurityContext:: ctx },
+
+  '#withPodSpecOverrides':: d.fn(
+    help=|||
+      Override fields in `workload.spec.template.spec` after labsonnet generates the pod spec.
+      These overrides take precedence over dedicated helpers regardless of helper call order.
+      Accepts an object; repeated calls merge by field, with later values winning.
+      Nested objects and arrays replace existing values unless explicitly composed with `+:`.
+      Explicit values, including `false` and `null`, are preserved; null does not remove a field.
+
+      This is an advanced escape hatch. Prefer dedicated helpers for settings they support.
+      Replacing fields such as `containers` or `volumes` can invalidate relationships labsonnet
+      normally maintains. Existing configuration assertions still run, but the overrides do
+      not receive additional relationship validation.
+
+      ```jsonnet
+      {
+        dashboard:
+          lab.new('dashboard', 'ghcr.io/example/dashboard:1.0')
+          + lab.withPort({ port: 8080 })
+          + lab.withPodSpecOverrides({
+            enableServiceLinks: false,
+            automountServiceAccountToken: false,
+          }),
+      }
+      ```
+    |||,
+    args=[d.arg('spec', d.T.object)],
+  ),
+  withPodSpecOverrides(spec)::
+    assert std.isObject(spec) : 'labsonnet: withPodSpecOverrides requires an object';
+    { _podSpecOverrides+:: spec },
 
   // --- Merge/append accumulators ---
 

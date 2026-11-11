@@ -1,5 +1,12 @@
 local lab = import '../../labsonnet/main.libsonnet';
 local app = lab.new('identity', 'example:v1') + lab.withPort({ port: 8080 });
+local podOverrides =
+  lab.withPodSpecOverrides({
+    dnsPolicy: 'Default',
+    terminationGracePeriodSeconds: 10,
+    containers+: [{ name: 'sidecar', image: 'sidecar:v1' }],
+  })
+  + lab.withPodSpecOverrides({ dnsPolicy: 'ClusterFirst', affinity: { podAffinity: {} } });
 
 {
   labeled_deployment: app + lab.withPodLabels({ team: 'platform', app: 'identity' }),
@@ -14,4 +21,11 @@ local app = lab.new('identity', 'example:v1') + lab.withPort({ port: 8080 });
     fsGroup: null, fsGroupChangePolicy: null,
     runAsNonRoot: false, runAsUser: 0, supplementalGroups: [],
   }),
+  pod_spec_overrides_deployment: app
+    + lab.withAffinity({ nodeAffinity: {} })
+    + podOverrides,
+  pod_spec_overrides_statefulset: app + lab.withType('StatefulSet')
+    + podOverrides
+    + lab.withAffinity({ nodeAffinity: {} }),
+  invalid_pod_spec_overrides: app + lab.withPodSpecOverrides([]),
 }

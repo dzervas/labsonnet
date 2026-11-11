@@ -45,3 +45,26 @@ class WorkloadTests(JsonnetTestCase):
         self.assertIs(context["runAsNonRoot"], False)
         self.assertEqual(context["runAsUser"], 0)
         self.assertEqual(context["supplementalGroups"], [])
+
+    def test_pod_spec_overrides_compose_after_generated_settings(self):
+        for name in ("pod_spec_overrides_deployment", "pod_spec_overrides_statefulset"):
+            with self.subTest(name=name):
+                app = self.render_case("workloads", name)
+                spec = app["workload"]["spec"]
+                pod = spec["template"]["spec"]
+                self.assertEqual(pod["dnsPolicy"], "ClusterFirst")
+                self.assertEqual(pod["terminationGracePeriodSeconds"], 10)
+                self.assertEqual(pod["affinity"], {"podAffinity": {}})
+                self.assertEqual(
+                    [container["name"] for container in pod["containers"]],
+                    ["identity", "sidecar"],
+                )
+                self.assertEqual(pod["securityContext"]["fsGroup"], 1000)
+                for key, value in spec["selector"]["matchLabels"].items():
+                    self.assertEqual(spec["template"]["metadata"]["labels"][key], value)
+
+    def test_pod_spec_overrides_require_an_object(self):
+        self.assert_render_failure(
+            "workloads", "invalid_pod_spec_overrides",
+            "withPodSpecOverrides requires an object",
+        )
