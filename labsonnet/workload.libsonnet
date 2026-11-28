@@ -75,18 +75,27 @@ local volumeMount = k.core.v1.volumeMount;
       + (if cfg.readinessProbe != null then { readinessProbe: cfg.readinessProbe } else {})
       + (if cfg.startupProbe != null then { startupProbe: cfg.startupProbe } else {});
 
+    local sharedSecCtx = ctr.securityContext;
+    local sharedCapabilities = std.get(sharedSecCtx, 'capabilities');
     local inheritedInitContainers =
       if std.objectHas(cfg, 'initContainers') && std.length(cfg.initContainers) > 0 then
         std.map(
           function(ic)
+            local initSecCtx = std.get(ic, 'securityContext', {}, inc_hidden=false);
+            local initCapabilities = std.get(initSecCtx, 'capabilities');
             ic {
+              securityContext: sharedSecCtx + initSecCtx + (
+                if std.isObject(sharedCapabilities) && std.isObject(initCapabilities)
+                then { capabilities: sharedCapabilities + initCapabilities }
+                else {}
+              ),
               volumeMounts:
                 (if std.objectHas(ctr, 'volumeMounts') then ctr.volumeMounts else [])
                 + (if std.objectHas(ic, 'volumeMounts') then ic.volumeMounts else []),
               env:
                 (if std.objectHas(ctr, 'env') then ctr.env else [])
                 + (if std.objectHas(ic, 'env') then ic.env else []),
-            } + defaultSecCtx + secCtxOverride,
+            },
           cfg.initContainers
         )
       else [];

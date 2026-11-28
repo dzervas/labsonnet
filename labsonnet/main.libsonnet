@@ -723,13 +723,20 @@ local dedupRoutes(routes) = dedupBy(routes, function(r) r.portName);
   '#withInitContainer':: d.fn(
     help=|||
       Add a container that runs before the app starts. It inherits the main container's environment, mounts, and security settings.
+      Fields in the init container's `securityContext` override the inherited settings.
+      Within `capabilities`, `add` and `drop` can each be overridden independently.
 
       ```jsonnet
       {
         dashboard:
           lab.new('dashboard', 'ghcr.io/example/dashboard:1.0')
           + lab.withPort({ port: 8080 })
-          + lab.withInitContainer({ name: 'prepare', image: 'busybox:1.37', command: ['sh', '-c', 'echo ready'] }),
+          + lab.withInitContainer({
+            name: 'prepare',
+            image: 'busybox:1.37',
+            command: ['sh', '-c', 'echo ready'],
+            securityContext: { runAsUser: 2000, runAsGroup: 2000 },
+          }),
       }
       ```
     |||,

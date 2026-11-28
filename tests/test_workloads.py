@@ -46,6 +46,31 @@ class WorkloadTests(JsonnetTestCase):
         self.assertEqual(context["runAsUser"], 0)
         self.assertEqual(context["supplementalGroups"], [])
 
+    def test_init_containers_can_override_inherited_security_contexts(self):
+        app = self.render_case("workloads", "init_container_security_contexts")
+        pod = app["workload"]["spec"]["template"]["spec"]
+        shared = pod["containers"][0]["securityContext"]
+        inherited, prepare, check = pod["initContainers"]
+
+        self.assertEqual(shared["runAsUser"], 1000)
+        self.assertIs(shared["readOnlyRootFilesystem"], True)
+        self.assertEqual(shared["capabilities"], {"drop": ["ALL"]})
+        self.assertEqual(inherited["securityContext"], shared)
+        self.assertEqual(
+            prepare["securityContext"],
+            {
+                **shared,
+                "runAsUser": 2000,
+                "runAsGroup": 2000,
+                "readOnlyRootFilesystem": False,
+                "capabilities": {"add": ["CHOWN"], "drop": ["ALL"]},
+            },
+        )
+        self.assertEqual(
+            check["securityContext"],
+            {**shared, "capabilities": {"drop": ["NET_RAW"]}},
+        )
+
     def test_pod_spec_overrides_compose_after_generated_settings(self):
         for name in ("pod_spec_overrides_deployment", "pod_spec_overrides_statefulset"):
             with self.subTest(name=name):

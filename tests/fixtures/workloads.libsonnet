@@ -21,6 +21,24 @@ local podOverrides =
     fsGroup: null, fsGroupChangePolicy: null,
     runAsNonRoot: false, runAsUser: 0, supplementalGroups: [],
   }),
+  init_container_security_contexts: app
+    + lab.withInitContainer({ name: 'inherit', image: 'init:v1' })
+    + lab.withInitContainer({
+      name: 'prepare',
+      image: 'init:v1',
+      securityContext: {
+        runAsUser: 2000,
+        runAsGroup: 2000,
+        readOnlyRootFilesystem: false,
+        capabilities: { add: ['CHOWN'] },
+      },
+    })
+    + lab.withInitContainer({
+      name: 'check',
+      image: 'init:v1',
+      securityContext: { capabilities: { drop: ['NET_RAW'] } },
+    })
+    + lab.withSecurityContext({ readOnlyRootFilesystem: true }),
   pod_spec_overrides_deployment: app
     + lab.withAffinity({ nodeAffinity: {} })
     + podOverrides,
