@@ -723,6 +723,8 @@ local dedupRoutes(routes) = dedupBy(routes, function(r) r.portName);
   '#withInitContainer':: d.fn(
     help=|||
       Add a container that runs before the app starts. It inherits the main container's environment, mounts, and security settings.
+      Set `inherit.env` or `inherit.volumeMounts` to `false` to skip copying that field from the main container.
+      Both flags default to `true`. The init container's own environment and mounts still apply.
       Fields in the init container's `securityContext` override the inherited settings.
       Within `capabilities`, `add` and `drop` can each be overridden independently.
 
@@ -736,13 +738,22 @@ local dedupRoutes(routes) = dedupBy(routes, function(r) r.portName);
             image: 'busybox:1.37',
             command: ['sh', '-c', 'echo ready'],
             securityContext: { runAsUser: 2000, runAsGroup: 2000 },
-          }),
+          }, inherit={ env: false, volumeMounts: false }),
       }
       ```
     |||,
-    args=[d.arg('container', d.T.object)],
+    args=[
+      d.arg('container', d.T.object),
+      d.arg('inherit', d.T.object, default={}),
+    ],
   ),
-  withInitContainer(container):: { _initContainers+:: [container] },
+  withInitContainer(container, inherit={})::
+    assert std.isObject(inherit) : 'labsonnet: withInitContainer inherit must be an object';
+    assert std.all([
+      std.member(['env', 'volumeMounts'], field) && std.isBoolean(inherit[field])
+      for field in std.objectFields(inherit)
+    ]) : 'labsonnet: withInitContainer inherit accepts only boolean env and volumeMounts flags';
+    { _initContainers+:: [container { _initContainerInheritance:: inherit }] },
   '#withRunAsUser':: d.fn(
     help=|||
       Set the container UID and GID, plus the default pod `fsGroup`. The default is 1000.

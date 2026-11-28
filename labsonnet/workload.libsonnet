@@ -81,6 +81,7 @@ local volumeMount = k.core.v1.volumeMount;
       if std.objectHas(cfg, 'initContainers') && std.length(cfg.initContainers) > 0 then
         std.map(
           function(ic)
+            local inherit = std.get(ic, '_initContainerInheritance', {});
             local initSecCtx = std.get(ic, 'securityContext', {}, inc_hidden=false);
             local initCapabilities = std.get(initSecCtx, 'capabilities');
             ic {
@@ -90,10 +91,14 @@ local volumeMount = k.core.v1.volumeMount;
                 else {}
               ),
               volumeMounts:
-                (if std.objectHas(ctr, 'volumeMounts') then ctr.volumeMounts else [])
+                (if std.get(inherit, 'volumeMounts', true, inc_hidden=false)
+                 then std.get(ctr, 'volumeMounts', [], inc_hidden=false)
+                 else [])
                 + (if std.objectHas(ic, 'volumeMounts') then ic.volumeMounts else []),
               env:
-                (if std.objectHas(ctr, 'env') then ctr.env else [])
+                (if std.get(inherit, 'env', true, inc_hidden=false)
+                 then std.get(ctr, 'env', [], inc_hidden=false)
+                 else [])
                 + (if std.objectHas(ic, 'env') then ic.env else []),
             },
           cfg.initContainers

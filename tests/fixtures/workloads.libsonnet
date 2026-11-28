@@ -1,5 +1,12 @@
 local lab = import '../../labsonnet/main.libsonnet';
 local app = lab.new('identity', 'example:v1') + lab.withPort({ port: 8080 });
+local init = {
+  name: 'prepare',
+  image: 'init:v1',
+  env: [{ name: 'INIT_ENV', value: 'init' }],
+  volumeMounts: [{ name: 'shared', mountPath: '/init' }],
+  securityContext: { runAsUser: 2000 },
+};
 local podOverrides =
   lab.withPodSpecOverrides({
     dnsPolicy: 'Default',
@@ -39,6 +46,18 @@ local podOverrides =
       securityContext: { capabilities: { drop: ['NET_RAW'] } },
     })
     + lab.withSecurityContext({ readOnlyRootFilesystem: true }),
+  init_container_inheritance: app
+    + lab.withEnv({ APP_ENV: 'app' })
+    + lab.withExistingPVC('shared', 'shared-pvc')
+    + lab.withVolumeMount('/app', 'shared')
+    + lab.withSecurityContext({ readOnlyRootFilesystem: true })
+    + lab.withInitContainer(init { name: 'inherit-all' })
+    + lab.withInitContainer(init { name: 'no-env' }, inherit={ env: false })
+    + lab.withInitContainer(init { name: 'no-mounts' }, inherit={ volumeMounts: false })
+    + lab.withInitContainer(init { name: 'inherit-neither' }, inherit={ env: false, volumeMounts: false }),
+  invalid_init_container_inherit_object: app + lab.withInitContainer(init, inherit=[]),
+  invalid_init_container_inherit_flag: app + lab.withInitContainer(init, inherit={ env: 'false' }),
+  invalid_init_container_inherit_field: app + lab.withInitContainer(init, inherit={ securityContext: false }),
   pod_spec_overrides_deployment: app
     + lab.withAffinity({ nodeAffinity: {} })
     + podOverrides,

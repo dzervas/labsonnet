@@ -208,7 +208,7 @@ local labsonnet = import 'labsonnet/main.libsonnet'
 * [`fn withHeadlessService(name=null, publishNotReadyAddresses=true)`](#fn-withheadlessservice)
 * [`fn withImagePullSecrets(secrets)`](#fn-withimagepullsecrets)
 * [`fn withImageVolume(name, image, pullPolicy=null)`](#fn-withimagevolume)
-* [`fn withInitContainer(container)`](#fn-withinitcontainer)
+* [`fn withInitContainer(container, inherit={})`](#fn-withinitcontainer)
 * [`fn withLivenessProbe(probe)`](#fn-withlivenessprobe)
 * [`fn withNamespace(ns)`](#fn-withnamespace)
 * [`fn withNamespaceAnnotations(annotations)`](#fn-withnamespaceannotations)
@@ -676,14 +676,18 @@ Requires cluster support for image volumes. Optional `pullPolicy`:
 ### fn withInitContainer
 
 ```jsonnet
-withInitContainer(container)
+withInitContainer(container, inherit={})
 ```
 
 PARAMETERS:
 
 * **container** (`object`)
+* **inherit** (`object`)
+   - default value: `{}`
 
 Add a container that runs before the app starts. It inherits the main container's environment, mounts, and security settings.
+Set `inherit.env` or `inherit.volumeMounts` to `false` to skip copying that field from the main container.
+Both flags default to `true`. The init container's own environment and mounts still apply.
 Fields in the init container's `securityContext` override the inherited settings.
 Within `capabilities`, `add` and `drop` can each be overridden independently.
 
@@ -697,7 +701,7 @@ Within `capabilities`, `add` and `drop` can each be overridden independently.
       image: 'busybox:1.37',
       command: ['sh', '-c', 'echo ready'],
       securityContext: { runAsUser: 2000, runAsGroup: 2000 },
-    }),
+    }, inherit={ env: false, volumeMounts: false }),
 }
 ```
 

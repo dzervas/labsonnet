@@ -71,6 +71,48 @@ class WorkloadTests(JsonnetTestCase):
             {**shared, "capabilities": {"drop": ["NET_RAW"]}},
         )
 
+    def test_init_containers_can_opt_out_of_env_and_mount_inheritance(self):
+        app = self.render_case("workloads", "init_container_inheritance")
+        pod = app["workload"]["spec"]["template"]["spec"]
+        containers = {container["name"]: container for container in pod["initContainers"]}
+        main = pod["containers"][0]
+        self.assertEqual([env["name"] for env in main["env"]], ["APP_ENV"])
+        self.assertEqual([mount["mountPath"] for mount in main["volumeMounts"]], ["/app"])
+
+        for name, inherit_env, inherit_mounts in (
+            ("inherit-all", True, True),
+            ("no-env", False, True),
+            ("no-mounts", True, False),
+            ("inherit-neither", False, False),
+        ):
+            with self.subTest(name=name):
+                container = containers[name]
+                self.assertEqual(
+                    container["env"],
+                    (main["env"] if inherit_env else [])
+                    + [{"name": "INIT_ENV", "value": "init"}],
+                )
+                self.assertEqual(
+                    container["volumeMounts"],
+                    (main["volumeMounts"] if inherit_mounts else [])
+                    + [{"name": "shared", "mountPath": "/init"}],
+                )
+                self.assertEqual(
+                    container["securityContext"],
+                    {**main["securityContext"], "runAsUser": 2000},
+                )
+
+    def test_init_container_inherit_requires_supported_boolean_flags(self):
+        for name, diagnostic in (
+            ("object", "inherit must be an object"),
+            ("flag", "inherit accepts only boolean env and volumeMounts flags"),
+            ("field", "inherit accepts only boolean env and volumeMounts flags"),
+        ):
+            with self.subTest(name=name):
+                self.assert_render_failure(
+                    "workloads", f"invalid_init_container_inherit_{name}", diagnostic
+                )
+
     def test_pod_spec_overrides_compose_after_generated_settings(self):
         for name in ("pod_spec_overrides_deployment", "pod_spec_overrides_statefulset"):
             with self.subTest(name=name):
