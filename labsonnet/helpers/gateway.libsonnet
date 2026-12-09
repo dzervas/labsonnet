@@ -44,6 +44,10 @@ local buildRoute(rt, name, namespace, serviceName, port, gateway, hostnames, rul
   '#httpRoute':: d.fn(|||
     Create an HTTPRoute to a Service. The route uses the `https` listener by default, matches `/` by default, and always sets the supplied host name.
 
+    Pass `sessionPersistence` to configure the generated rule when the cluster
+    serves the Experimental Gateway API CRDs. With `withPort()`, set
+    `httpRoute.sessionPersistence` on the port entry.
+
     Example:
 
     ```jsonnet
@@ -63,8 +67,14 @@ local buildRoute(rt, name, namespace, serviceName, port, gateway, hostnames, rul
     d.argument.fromSchema('matches', { type: ['array', 'null'], default: null }),
     d.arg('annotations', d.T.object, {}),
     d.arg('filters', d.T.array, []),
+    d.argument.fromSchema('sessionPersistence', {
+      type: ['object', 'null'],
+      default: null,
+    }),
   ]),
-  httpRoute(name, namespace, serviceName, port, fqdn, gateway, matches=null, annotations={}, filters=[])::
+  httpRoute(name, namespace, serviceName, port, fqdn, gateway, matches=null, annotations={}, filters=[], sessionPersistence=null)::
+    assert sessionPersistence == null || std.isObject(sessionPersistence)
+           : 'httpRoute sessionPersistence must be an object or null';
     local gw = { sectionName: 'https' } + gateway;
     local rt = {
       route: httpRouteLib,
@@ -84,12 +94,17 @@ local buildRoute(rt, name, namespace, serviceName, port, gateway, hostnames, rul
         + rt.backendRef.withPort(port),
       ])
       + rt.rule.withMatches(effectiveMatches)
-      + rt.rule.withFilters(filters);
+      + rt.rule.withFilters(filters)
+      + (if sessionPersistence != null then { sessionPersistence: sessionPersistence } else {});
     buildRoute(rt, name, namespace, serviceName, port, gw, [fqdn], rule, annotations),
 
 
   '#grpcRoute':: d.fn(|||
     Create a GRPCRoute to a Service. The route uses the `https` listener by default and sets the supplied host name.
+
+    Pass `sessionPersistence` to configure the generated rule when the cluster
+    serves the Experimental Gateway API CRDs. With `withPort()`, set
+    `grpcRoute.sessionPersistence` on the port entry.
 
     Example:
 
@@ -108,8 +123,14 @@ local buildRoute(rt, name, namespace, serviceName, port, gateway, hostnames, rul
     d.arg('fqdn', d.T.string),
     d.arg('gateway', d.T.object),
     d.arg('annotations', d.T.object, {}),
+    d.argument.fromSchema('sessionPersistence', {
+      type: ['object', 'null'],
+      default: null,
+    }),
   ]),
-  grpcRoute(name, namespace, serviceName, port, fqdn, gateway, annotations={})::
+  grpcRoute(name, namespace, serviceName, port, fqdn, gateway, annotations={}, sessionPersistence=null)::
+    assert sessionPersistence == null || std.isObject(sessionPersistence)
+           : 'grpcRoute sessionPersistence must be an object or null';
     local gw = { sectionName: 'https' } + gateway;
     local rt = {
       route: grpcRouteLib,
@@ -121,7 +142,8 @@ local buildRoute(rt, name, namespace, serviceName, port, gateway, hostnames, rul
       rt.rule.withBackendRefs([
         rt.backendRef.withName(serviceName)
         + rt.backendRef.withPort(port),
-      ]);
+      ])
+      + (if sessionPersistence != null then { sessionPersistence: sessionPersistence } else {});
     buildRoute(rt, name, namespace, serviceName, port, gw, [fqdn], rule, annotations),
 
 

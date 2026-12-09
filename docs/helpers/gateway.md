@@ -16,8 +16,8 @@ local gateway = import 'labsonnet/helpers/gateway.libsonnet'
 
 ## Index
 
-* [`fn grpcRoute(name, namespace, serviceName, port, fqdn, gateway, annotations={})`](#fn-grpcroute)
-* [`fn httpRoute(name, namespace, serviceName, port, fqdn, gateway, matches=null, annotations={}, filters=[])`](#fn-httproute)
+* [`fn grpcRoute(name, namespace, serviceName, port, fqdn, gateway, annotations={}, sessionPersistence=null)`](#fn-grpcroute)
+* [`fn httpRoute(name, namespace, serviceName, port, fqdn, gateway, matches=null, annotations={}, filters=[], sessionPersistence=null)`](#fn-httproute)
 * [`fn tcpRoute(name, namespace, serviceName, port, gateway, annotations={})`](#fn-tcproute)
 * [`fn udpRoute(name, namespace, serviceName, port, gateway, annotations={})`](#fn-udproute)
 
@@ -26,7 +26,7 @@ local gateway = import 'labsonnet/helpers/gateway.libsonnet'
 ### fn grpcRoute
 
 ```jsonnet
-grpcRoute(name, namespace, serviceName, port, fqdn, gateway, annotations={})
+grpcRoute(name, namespace, serviceName, port, fqdn, gateway, annotations={}, sessionPersistence=null)
 ```
 
 PARAMETERS:
@@ -39,8 +39,14 @@ PARAMETERS:
 * **gateway** (`object`)
 * **annotations** (`object`)
    - default value: `{}`
+* **sessionPersistence** (`null`,`object`)
+   - default value: `null`
 
 Create a GRPCRoute to a Service. The route uses the `https` listener by default and sets the supplied host name.
+
+Pass `sessionPersistence` to configure the generated rule when the cluster
+serves the Experimental Gateway API CRDs. With `withPort()`, set
+`grpcRoute.sessionPersistence` on the port entry.
 
 Example:
 
@@ -55,7 +61,7 @@ local g = import 'labsonnet/helpers/gateway.libsonnet';
 ### fn httpRoute
 
 ```jsonnet
-httpRoute(name, namespace, serviceName, port, fqdn, gateway, matches=null, annotations={}, filters=[])
+httpRoute(name, namespace, serviceName, port, fqdn, gateway, matches=null, annotations={}, filters=[], sessionPersistence=null)
 ```
 
 PARAMETERS:
@@ -72,8 +78,14 @@ PARAMETERS:
    - default value: `{}`
 * **filters** (`array`)
    - default value: `[]`
+* **sessionPersistence** (`null`,`object`)
+   - default value: `null`
 
 Create an HTTPRoute to a Service. The route uses the `https` listener by default, matches `/` by default, and always sets the supplied host name.
+
+Pass `sessionPersistence` to configure the generated rule when the cluster
+serves the Experimental Gateway API CRDs. With `withPort()`, set
+`httpRoute.sessionPersistence` on the port entry.
 
 Example:
 

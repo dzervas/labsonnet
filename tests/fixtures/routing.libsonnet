@@ -1,6 +1,38 @@
 local lab = import '../../labsonnet/main.libsonnet';
+local gateway = import '../../labsonnet/helpers/gateway.libsonnet';
+local parent = { name: 'public-gateway', namespace: 'network' };
+local sessionPersistence = {
+  sessionName: 'backend',
+  type: 'Cookie',
+  cookieConfig: { lifetimeType: 'Session' },
+};
+local persistenceRoutes(buildRoute, routeKey) = {
+  standalone: buildRoute('web', 'apps', 'app', 8080, 'app.example.test', parent,
+                         sessionPersistence=sessionPersistence),
+  default: buildRoute('web', 'apps', 'app', 8080, 'app.example.test', parent),
+  explicitNull: buildRoute('web', 'apps', 'app', 8080, 'app.example.test', parent,
+                           sessionPersistence=null),
+  workload: (
+    lab.new('app', 'example/app:v1')
+    + lab.withFqdn('app.example.test')
+    + lab.withPort({
+      port: 8080,
+      name: 'web',
+      [routeKey]: { gateway: parent, sessionPersistence: sessionPersistence },
+    })
+  ).routing.web,
+};
 
 {
+  httpSessionPersistence: persistenceRoutes(gateway.httpRoute, 'httpRoute'),
+  grpcSessionPersistence: persistenceRoutes(gateway.grpcRoute, 'grpcRoute'),
+  invalidHttpSessionPersistence:
+    gateway.httpRoute('web', 'apps', 'app', 8080, 'app.example.test', parent,
+                      sessionPersistence=true),
+  invalidGrpcSessionPersistence:
+    gateway.grpcRoute('web', 'apps', 'app', 8080, 'app.example.test', parent,
+                      sessionPersistence=true),
+
   routes:
     lab.new('router', 'example/router:v1')
     + lab.withFqdn('default.example.test')

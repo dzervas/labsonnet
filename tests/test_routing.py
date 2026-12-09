@@ -52,6 +52,31 @@ class RoutingTests(JsonnetTestCase):
             app["routing"]["private"]["spec"]["hostnames"], ["private.example.test"]
         )
 
+    def test_session_persistence_is_optional_and_forwarded(self):
+        persistence = {
+            "sessionName": "backend",
+            "type": "Cookie",
+            "cookieConfig": {"lifetimeType": "Session"},
+        }
+        for route_type in ("http", "grpc"):
+            with self.subTest(route_type=route_type):
+                routes = self.render_case("routing", f"{route_type}SessionPersistence")
+                for entry_point in ("standalone", "workload"):
+                    with self.subTest(entry_point=entry_point):
+                        self.assertEqual(
+                            routes[entry_point]["spec"]["rules"][0]["sessionPersistence"],
+                            persistence,
+                        )
+                self.assertNotIn(
+                    "sessionPersistence", routes["default"]["spec"]["rules"][0]
+                )
+                self.assertEqual(routes["default"], routes["explicitNull"])
+                self.assert_render_failure(
+                    "routing",
+                    f"invalid{route_type.capitalize()}SessionPersistence",
+                    f"{route_type}Route sessionPersistence must be an object or null",
+                )
+
     def test_ordinary_and_headless_exposure_are_independent(self):
         app = self.render_case("routing", "separate_exposure")
         self.assertEqual(
